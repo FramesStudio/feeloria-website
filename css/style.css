@@ -85,6 +85,9 @@ html[data-tone="dark"] .hdr{color:var(--cream)}
 .hdr__in{display:flex;align-items:center;gap:28px;height:78px;max-width:var(--maxw);margin:0 auto;padding:0 var(--gut)}
 .hdr::before{content:"";position:absolute;inset:0;background:var(--cream);opacity:0;transition:opacity .35s var(--ease);border-bottom:1px solid var(--line)}
 html[data-tone="light-plain"] .hdr::before{opacity:1}
+html[data-tone="dark-plain"] .hdr{color:var(--cream)}
+html[data-tone="dark-plain"] .hdr::before{opacity:1;background:#2F7A1E;border-bottom-color:rgba(255,255,255,.14)}
+html[data-tone="dark-plain"] .logo{color:#BCEB86}
 .hdr__in{position:relative}
 .hdr.is-hidden{transform:translateY(-100%)}
 .logo{position:relative;display:inline-flex;align-items:center;text-decoration:none;color:var(--green);transition:color .5s}

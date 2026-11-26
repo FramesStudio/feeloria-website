@@ -21,7 +21,7 @@ const CFG = {
   /* Zeitfenster der Sprechblasen: außerhalb verschwindet sie sofort */
   bubbles: [[.15, .27, 'b1'], [.33, .46, 'b2'], [.52, .65, 'b3'], [.69, .80, 'b4'], [.93, 1.01, 'b5']],
   fee: { stiff: 62, damp: 10.5, canvas: 600, canvasM: 380, hero: 1.07, heroM: .73, beat: .93, beatM: .75, near: .49, nearM: .49 },
-  intro: { minMs: 1000, maxMs: 2200 },
+  intro: { minMs: 450, maxMs: 1500 },
 };
 const SPLASH = ['#3B9AD5', '#7DBA21', '#FBD21B', '#FB6B58', '#9B7AA6'], GOLD = ['#FFF6C2', '#FBD21B', '#FFFFFF', '#A9D27A'], FIRE = ['#FFD27A', '#FF8A3D', '#FF5A1F', '#FFF6C2'];
 const SAY = { hero: 'Hi, ich bin deine Fee! Scroll los – ich zaubere dir vor, wie dein Unikat entsteht.', heroM: 'Hi, ich bin deine Fee! Scroll los!', b1: 'Erstmal ankommen. Ein Heißgetränk ist schon dabei!', s1: 'Simsalabim – eine Vase!', s2: 'Oder lieber eine Schale?', s0: 'Zurück zur Tasse? Gute Wahl!', b3: 'Jetzt wird es bunt! Kein Können nötig.', b4: 'Achtung, heiß! Das übernehmen wir für dich.', b5: 'Ta-daa! Genau so holst du es ab.', paint: 'Na los, mal die Tasse an! Oder soll ich?', stamp: 'Einmal zahlen, so viel malen, wie du magst!', hz: 'Für welchen Anlass kommst du?', oculus: 'Hier wohne ich! Schau mal durchs Rundfenster.', r: 'Frag ruhig!', card: 'Psst – perfekt für Weihnachten!', home: 'Na komm, ich halte dir einen Pinsel frei!', proof: 'Das sagen unsere Gäste!', end: 'Genau darum geht es!', tickle: 'Hihi, das kitzelt!' };
@@ -39,7 +39,7 @@ const task = () => new Promise((r) => { const c = new MessageChannel(); c.port1.
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const idle = (fn, timeout = 2500) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout }) : setTimeout(fn, 400));
 
-let lenis = null, Fee = null, Painter = null, jg = null, Spots = null, Stage = null, Booking = null;
+let lenis = null, Fee = null, Painter = null, jg = null, Spots = null, Stage = null, Booking = null, Hz = null;
 const dprCap = (c) => Math.min(devicePixelRatio || 1, c);
 const Q = { step: 0, j: lite ? [1.5, 1.2, 0.9] : [1.5, 1.25, 1], f: lite ? [1.4, 1.1, 1] : [1.5, 1.25, 1] };
 const J = { p: motion ? 0 : 1, sp: motion ? 0 : 1, beat: -1, shape: 0, visible: true, top: 0, bottom: VH, stage: $('.stage'), freeHero: null, freeBeat: null };
@@ -75,8 +75,8 @@ function initFunction() {
   });
   scene('prices', () => {
     const EX = [
-      { them: [22, 27], us: [22, 27], vt: 'ca. 22 – 27 €', vu: 'ca. 22 – 27 €', nu: 'Rohling 7 – 12 € + 15 € Ticket', s: 'Beim ersten Stück liegst du etwa gleichauf. Ab dem zweiten sparst du – das Ticket ist ja schon bezahlt.' },
-      { them: [28, 28], us: [18, 18], vt: 'ca. 28 €', vu: 'ca. 18 €', nu: 'Rohling ca. 13 € + 5 € Brennpauschale – kein zweites Ticket', s: 'Hier sparst du schon deutlich. Und wer früher fertig ist, nimmt sich einfach noch ein Stück dazu.' },
+      { them: [22, 27], us: [22, 27], vt: 'ca. 22 – 27 €', vu: 'ca. 22 – 27 €', nu: 'Tasse 7 – 12 € + 15 € Ticket', s: 'Beim ersten Stück liegst du etwa gleichauf. Ab dem zweiten sparst du – das Ticket ist ja schon bezahlt.' },
+      { them: [28, 28], us: [18, 18], vt: 'ca. 28 €', vu: 'ca. 18 €', nu: 'Teller ca. 13 € + 5 € Brennpauschale – kein zweites Ticket', s: 'Hier sparst du schon deutlich. Und wer früher fertig ist, nimmt sich einfach noch ein Stück dazu.' },
     ];
     const MAX = 30, pill = $('.seg i'), btns = $$('.seg button');
     const placePill = () => { const b = $('.seg [aria-pressed="true"]'); pill.style.width = b.offsetWidth + 'px'; pill.style.transform = `translateX(${b.offsetLeft - 4}px)`; };
@@ -145,6 +145,12 @@ function initHz() {
   if (VW < 1000) return; root.classList.add('hz-pin'); scene('panwords', fitPanWords);
   const track = $('.hz__track'), dist = () => track.scrollWidth - innerWidth;
   const tw = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '.hz', pin: true, start: 'top top', end: () => '+=' + dist(), scrub: 0.8, invalidateOnRefresh: true, anticipatePin: 1 } });
+  /* Für die Fee: Wo ist gerade die Kante der nächsten Tafel? (ohne Layout zu lesen: Versatz + Spur-Position) */
+  const pans = $$('.pan', track), cols = pans.map((p) => getComputedStyle(p).getPropertyValue('--c').trim() || '#FBD21B');
+  let offs = []; const measureHz = () => { offs = pans.map((p) => p.offsetLeft); }; measureHz(); ST.addEventListener('refresh', measureHz);
+  Hz = { active: () => !!(tw.scrollTrigger && tw.scrollTrigger.isActive),
+    /* Die Kante der Tafel, die gerade von rechts hereinkommt (oder null, wenn keine im Bild ist) */
+    edge() { const x = gsap.getProperty(track, 'x'); for (let i = 0; i < pans.length; i++) { const l = x + offs[i]; if (l > VW * 0.3 && l < VW + 40) return { x: l, i, c: cols[i] }; } return null; } };
   $$('.pan').forEach((p) => { const a = $('.pan__art', p), b = $('.pan__body', p), r0 = gsap.getProperty(a, 'rotation') || 0;
     gsap.fromTo(a, { rotation: r0 - 22, scale: 0.8 }, { rotation: r0 + 16, scale: 1.02, ease: 'none', scrollTrigger: { trigger: p, containerAnimation: tw, start: 'left right', end: 'right left', scrub: true } });
     gsap.from(b, { y: 60, opacity: 0, duration: 1, scrollTrigger: { trigger: p, containerAnimation: tw, start: 'left 62%', toggleActions: 'play none none reverse' } }); });
@@ -210,7 +216,8 @@ function initStage() {
     J.p = clamp((y - jTop) / Math.max(1, jH - stH));
     if (first) { first = false; J.sp = J.p; J.beat = -1; }
     J.sp += (J.p - J.sp) * (1 - Math.exp(-dt * 60 * CFG.smooth)); if (Math.abs(J.p - J.sp) < 1e-4) J.sp = J.p;
-    const nt = J.bottom > 80 ? CFG.tones[Math.max(0, J.beat)] : 'light-plain'; if (nt !== tone) { tone = nt; root.dataset.tone = nt; }
+    /* Bühne scrollt weg: Kopfzeile bekommt Grund, damit kein Text unter ihr durchläuft */
+    const nt = J.bottom > 80 ? CFG.tones[Math.max(0, J.beat)] + (J.top < -2 ? '-plain' : '') : 'light-plain'; if (nt !== tone) { tone = nt; root.dataset.tone = nt; }
     if (J.sp === lastSp) return; lastSp = J.sp; const p = J.sp;
     let b = 0; for (const x of CFG.beats) if (p >= x) b++; if (b !== J.beat) setBeat(b);
     if (!J.visible) return;
@@ -235,15 +242,15 @@ function initSpots() {
   const ioA = new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? anchors.add(e.target) : anchors.delete(e.target))), { rootMargin: '10% 0px' });
   $$('[data-fee]').forEach((el) => ioA.observe(el));
   let at = 0;
-  const api = { fresh: false, anchors,
-    read(now) { api.fresh = false; if (now - at < (MOB ? 400 : 250)) return; at = now; api.fresh = true; rects.length = 0; for (const el of on) { const r = el.getBoundingClientRect(); if (r.bottom > 0 && r.top < VH && r.width > 0 && r.height > 0) rects.push(r); }
+  const api = { fresh: false, sy: 0, anchors,
+    read(now) { api.fresh = false; if (now - at < (MOB ? 400 : 250)) return; at = now; api.fresh = true; api.sy = window.scrollY; rects.length = 0; for (const el of on) { const r = el.getBoundingClientRect(); if (r.bottom > 0 && r.top < VH && r.width > 0 && r.height > 0) rects.push(r); }
       D.anchorRects.clear(); for (const el of anchors) D.anchorRects.set(el, el.getBoundingClientRect()); },
     hit(l, t, r, b) { let a = 0; for (const q of rects) { const w = Math.min(r, q.right + 8) - Math.max(l, q.left - 8); if (w <= 0) continue; const h = Math.min(b, q.bottom + 8) - Math.max(t, q.top - 8); if (h > 0) a += w * h; } return a; },
     pick(cx, cy, pref, W, H) {
-      const top = 84 + H / 2, cands = []; if (pref) cands.push({ x: pref[0], y: pref[1], bias: -0.05 }); cands.push({ x: cx, y: cy, bias: -0.03 });
+      const top = 84 + H / 2, cands = []; if (pref) cands.push({ x: pref[0], y: pref[1], bias: -0.05, src: 'pref' }); cands.push({ x: cx, y: cy, bias: -0.03, src: 'cur' });
       for (const x of [VW - W / 2 - 12, W / 2 + 12, VW * 0.5, VW * 0.72, VW * 0.28]) for (const k of [0.24, 0.42, 0.6, 0.78]) cands.push({ x, y: Math.max(top, k * VH), bias: 0 });
       let best = null, bc = 1e9, ba = 0;
-      for (const c of cands) { const x = clamp(c.x, W / 2 + 6, VW - W / 2 - 6), y = clamp(c.y, top, VH - H / 2 - 6), a = api.hit(x - W / 2, y - H / 2, x + W / 2, y + H / 2) / (W * H), d = Math.hypot(x - cx, y - cy) / (VW * 8), cost = a + d + c.bias; if (cost < bc) { bc = cost; best = { x, y }; ba = a; } }
+      for (const c of cands) { const x = clamp(c.x, W / 2 + 6, VW - W / 2 - 6), y = clamp(c.y, top, VH - H / 2 - 6), a = api.hit(x - W / 2, y - H / 2, x + W / 2, y + H / 2) / (W * H), d = Math.hypot(x - cx, y - cy) / (VW * 8), cost = a + d + c.bias; if (cost < bc) { bc = cost; best = { x, y, src: c.src || 'grid' }; ba = a; } }
       best.area = ba; return best;
     } };
   return api;
@@ -269,7 +276,7 @@ function initFee() {
 
   /* Sprechblase: gehört zu genau einer Szene. Szene vorbei = Blase weg, sofort. */
   const B = { on: false, key: null, full: '', i: 0, end: 0, w: 0, h: 0, cta: null, tail: -1, below: null }; let curScene = ''; const said = new Set();
-  const bubPos = () => { const below = MOB, bx = clamp(F.x - B.w * 0.5, 10, VW - B.w - 10); let by = below ? F.y + CH * F.s * 0.36 : F.y - CH * F.s * 0.42 - B.h; if (below && J.freeBeat && curScene[0] === 'b') by = Math.min(by, J.freeBeat[1] - B.h - 4); by = Math.max(by, below ? 66 : 84); return [bx, by]; };
+  const bubPos = () => { const below = MOB, bx = clamp(F.x - B.w * 0.5, 10, VW - B.w - 10); let by = below ? F.y + CH * F.s * 0.36 : F.y - CH * F.s * 0.42 - B.h; if (below && J.freeBeat && curScene[0] === 'b') by = J.freeBeat[1] - B.h - 4;  /* Handy: Blase in die Lücke zwischen Becher und Text */ by = Math.max(by, below ? 66 : 84); return [bx, by]; };
   const hideBub = () => { if (!B.on) return; B.on = false; B.key = null; bub.classList.remove('is-on'); if (B.cta) { B.cta.remove(); B.cta = null; } };
   const setScene = (name) => { if (name === curScene) return; curScene = name; said.clear(); hideBub(); };
   function say(key, text, { life = 2.4, cta = null, again = false } = {}) {
@@ -309,7 +316,8 @@ function initFee() {
       if (now / 1000 - F.greetT < 3.2) { S.pose = 'wave'; S.happy = 0.6; }
       if (F.giggle > 0) { F.giggle -= dt; S.happy = 1; S.pose = F.spin > 0 ? 'cheer' : S.pose; }
       const mx = CW * F.s * 0.36, my = CH * F.s * 0.4;
-      const tx = clamp(F.tx + Math.sin(t * 0.9) * 12 + Math.sin(t * 2.3) * 4, mx, VW - mx), ty = clamp(F.ty + Math.sin(t * 1.4) * 9, my, VH - my);
+      const topY = Math.max(my, (Chrome.hidden ? 6 : MOB ? 64 : 82) + CH * F.s * 0.34);
+      const tx = clamp(F.tx + Math.sin(t * 0.9) * 12 + Math.sin(t * 2.3) * 4, mx, VW - mx), ty = clamp(F.ty + Math.sin(t * 1.4) * 9, topY, VH - my);
       const k = CFG.fee.stiff, c = CFG.fee.damp;
       F.vx += ((tx - F.x) * k - F.vx * c) * dt; F.vy += ((ty - F.y) * k - F.vy * c) * dt; F.x += F.vx * dt; F.y += F.vy * dt;
       F.s += (F.sT - F.s) * Math.min(1, dt * 3.2); F.spin = Math.max(0, F.spin - dt * 1.3);
@@ -358,7 +366,7 @@ function initFee() {
 }
 
 /* ══ REGIE: wohin fliegt die Fee, was zaubert sie ═════════ */
-const D = { anchor: null, enterT: 0, lastShape: 0, magic: false, confetti: false, anchorRects: new Map(), pst: null, tk: null, spot: null, clear: 0, mode: null, rect: null };
+const D = { sy: 0, anchor: null, enterT: 0, lastShape: 0, magic: false, confetti: false, anchorRects: new Map(), pst: null, tk: null, spot: null, clear: 0, mode: null, rect: null };
 function director(t, fee, set) {
   const mob = MOB, f = CFG.fee, [CW, CH] = fee.size, F = fee.F;
   /* Buchung offen: sie sitzt neben dem Ticket und feuert an */
@@ -375,22 +383,37 @@ function director(t, fee, set) {
 
   /* Journey */
   if (J.visible && J.bottom > VH * 0.55 && jg) {
-    fee.hide(false); D.anchor = null;
+    fee.hide(false); D.anchor = null; D.spot = null;
     const p = J.sp, m = jg.mug, mx = m.x, my = m.y, r = m.r, sc = mob ? f.beatM : f.beat;
     let win = null; for (const w of CFG.bubbles) if (p > w[0] && p < w[1]) win = w[2];
     fee.scene(win || (p < 0.03 ? 'hero' : 'stage'));
     if (p < 0.12) { const fh = J.freeHero, hs = mob && fh ? Math.min(f.heroM, (fh[1] - fh[0]) * 0.86 / (CH * 0.76)) : f.hero; fee.target(mob ? VW * 0.74 : mx + r * 1.62, mob && fh ? fh[0] + CH * hs * 0.4 : my - r * 0.2, hs); set({ mirror: 1, happy: 0.1 }); if (t % 5 < 0.8 && t > 5) fee.castTo(mx, my - r * 0.2, GOLD, 0.4); }
     else if (p < 0.30) { fee.target(mob ? VW * 0.74 : mx + r * 1.7, mob ? my - r * 0.75 : my - r * 0.65, sc); set({ mirror: -1, yaw: -0.25, pose: 'point' }); if (win) fee.say('b1', SAY.b1); }
     else if (p < 0.48) { fee.target(mob ? VW * 0.78 : mx + r * 1.8, mob ? my - r * 0.5 : my - r * 0.3, sc); set({ mirror: 1, surprise: m.morph ? 0.7 : 0 }); if (m.morph) fee.castTo(mx, my, ['#FFFFFF', '#FFF6C2', '#BCEB86', '#FBD21B'], 2.2); if (m.shape !== D.lastShape) { fee.shock(mx, my, '#BCEB86'); D.lastShape = m.shape; if (win) fee.say('s' + m.shape, SAY['s' + m.shape], { life: 1.2, again: true }); } }
-    else if (p < 0.68) { const q = clamp((p - CFG.paint[0]) / (CFG.paint[1] - CFG.paint[0])), th = (mob ? 0.2 : -0.08) * Math.PI + Math.sin(q * Math.PI) * Math.PI * (mob ? 0.6 : 1.04), R = mob ? 1.02 : 1.72; const sP = mob ? f.beatM * 0.9 : sc * 0.88; fee.target(mx + Math.cos(th) * r * R, my - Math.sin(th) * r * (mob ? 1 : 1.12) - (mob ? r * 0.3 : 0), sP); const cols = q < 0.35 ? ['#2E86C9', '#3B9AD5'] : q < 0.6 ? ['#FB6B58', '#FBD21B'] : q < 0.8 ? ['#FB6B58', '#9B7AA6', '#FBD21B'] : ['#9B7AA6', '#3B9AD5', '#46992A']; if (q > 0 && q < 1) fee.castTo(mx + Math.cos(th) * r * 0.42, my + (Math.random() - 0.35) * r * 0.8, cols, 1.8); set({ happy: 0.45 }); if (win) fee.say('b3', SAY.b3); }
+    else if (p < 0.68) { const q = clamp((p - CFG.paint[0]) / (CFG.paint[1] - CFG.paint[0])), w = Math.sin(q * Math.PI * 2); const sP = mob ? f.beatM * 0.82 : sc * 0.88;
+      /* Malen: Sie bleibt neben dem Becher (nie davor oder darauf) und zaubert die Farbe von dort hinüber */
+      fee.target(mob ? VW * 0.8 : mx + r * 1.72, mob ? my - r * 1.02 + w * r * 0.08 : my - r * 0.5 + w * r * 0.26, sP); set({ mirror: 1, happy: 0.45 });
+      const cols = q < 0.35 ? ['#2E86C9', '#3B9AD5'] : q < 0.6 ? ['#FB6B58', '#FBD21B'] : q < 0.8 ? ['#FB6B58', '#9B7AA6', '#FBD21B'] : ['#9B7AA6', '#3B9AD5', '#46992A']; if (q > 0 && q < 1) fee.castTo(mx + Math.cos(q * Math.PI * 3) * r * 0.45, my + (Math.random() - 0.35) * r * 0.8, cols, 1.8); if (win) fee.say('b3', SAY.b3); }
     else if (p < 0.84) { const ign = p < 0.735; fee.target(mob ? VW * 0.78 : mx + r * (ign ? 1.7 : 2), mob ? my - r * 0.9 : my - r * (ign ? 0.3 : 0.95), sc * (ign ? 1 : 0.8)); set({ mirror: 1, surprise: ign ? 0.3 : 1 }); if (ign && p > 0.69) fee.castTo(mx, my, FIRE, 2.6); if (win) fee.say('b4', SAY.b4, { life: 2 }); }
-    else { const k = clamp((p - 0.84) / 0.09), a = -Math.PI * 0.5 + k * Math.PI * 2; if (k < 1) { fee.target(mx + Math.cos(a) * r * (mob ? 1 : 1.7), my + Math.sin(a) * r * 0.85 - r * 0.2, sc * 0.9); if (k > 0) fee.castTo(mx, my - r * 0.3, GOLD.concat(SPLASH), 1); } else { fee.target(mob ? VW * 0.74 : mx + r * 1.7, mob ? my - r * 0.9 : my - r * 0.45, sc); set({ mirror: 1, happy: 1, pose: 'cheer' }); if (win) fee.say('b5', SAY.b5, { cta: 'Platz sichern →', life: 3.4 }); } if (k >= 1 && !D.confetti) { D.confetti = true; fee.shock(mx, my, '#FBD21B'); } if (k < 0.9) D.confetti = false; }
+    else { const k = clamp((p - 0.84) / 0.09), a = -Math.PI * 0.5 + k * Math.PI * 2; if (k < 1) { fee.target(mob ? VW * 0.78 + Math.cos(a) * 18 : mx + r * 1.72 + Math.cos(a) * r * 0.2, mob ? my - r * 0.95 + Math.sin(a) * 18 : my - r * 0.42 + Math.sin(a) * r * 0.28, sc * 0.9); set({ mirror: 1 }); if (k > 0) fee.castTo(mx, my - r * 0.3, GOLD.concat(SPLASH), 1); } else { fee.target(mob ? VW * 0.74 : mx + r * 1.7, mob ? my - r * 0.9 : my - r * 0.45, sc); set({ mirror: 1, happy: 1, pose: 'cheer' }); if (win) fee.say('b5', SAY.b5, { cta: 'Platz sichern →', life: 3.4 }); } if (k >= 1 && !D.confetti) { D.confetti = true; fee.shock(mx, my, '#FBD21B'); } if (k < 0.9) D.confetti = false; }
     if (!mob && p >= 0.1) F.tx = Math.max(F.tx, J.textRight + CW * F.sT * 0.34);
+    /* Handy: neben dem Becher ist kaum Platz. Klein und oben rechts, damit sie das Motiv nicht verdeckt */
+    if (mob && p >= 0.12) { F.tx = Math.max(F.tx, VW * 0.83); F.ty = Math.min(F.ty, my - r * 0.95); F.sT = Math.min(F.sT, 0.52); }
     return;
   }
 
   /* Begleiterin: sucht sich freie Plätze, verdeckt nie Text. Kein Platz frei = sie wartet unsichtbar. */
   const sN = mob ? f.nearM : f.near, W = CW * sN * 0.62, H = CH * sN * 0.76, wR = W / 2, hR = H / 2;
+  /* Anlässe (Desktop): Sie fasst die Kante der nächsten Farbtafel und zieht sie mit Zauber herein.
+     Ist gerade keine Kante im Bild, wartet sie am rechten Rand, wo die nächste Tafel auftaucht. */
+  if (Hz && !mob && Hz.active()) {
+    if (D.mode !== 'hz') { D.mode = 'hz'; D.anchor = null; D.rect = null; D.enterT = t; fee.scene('c:hz'); }
+    const e = Hz.edge(); fee.hide(false); D.spot = null;
+    if (e) { fee.target(Math.min(e.x - wR, VW - wR - 12), VH * 0.44, sN); set({ mirror: -1, pose: 'point', happy: 0.3 }); fee.castTo(e.x + 30, VH * (0.42 + Math.sin(t * 2.2) * 0.12), [e.c, '#FFFFFF', '#FBD21B'], 0.9); }
+    else { fee.target(VW - wR - 12, VH * 0.46, sN); set({ mirror: 1, pose: 'idle' }); }
+    if (t - D.enterT > 0.6) fee.say('hz', SAY.hz);
+    return;
+  }
   if (Spots.fresh) {
     let best = null, bd = 1e9, bR = null;
     for (const [el, b] of D.anchorRects) { if (b.bottom < VH * 0.1 || b.top > VH * 0.84) continue; const d = Math.abs((b.top + Math.min(b.height, VH) * 0.3) - VH * 0.4); if (d < bd) { bd = d; best = el; bR = b; } }
@@ -411,12 +434,14 @@ function director(t, fee, set) {
       else pref = [b.right + wR, b.top + hR];
     }
     const spot = Spots.pick(F.tx, F.ty, pref, W, H);
-    D.spot = spot;
+    D.spot = spot; D.sy = Spots.sy;
     if (spot.area < 0.015) { D.clear++; if (D.clear >= 2 || !F.off) { fee.target(spot.x, spot.y, sN); if (F.off) fee.hide(false); } }
     else { D.clear = 0; if (spot.area > 0.05) fee.hide(true); else fee.target(spot.x, spot.y, sN); }
     if (!F.off && mode && SAY[mode]) fee.say(mode, SAY[mode], mode === 'home' ? { cta: 'Termin sichern →', life: 3.4 } : {});
     if (fee.bubble.on && !F.off) { const [bx, by] = fee.bubPos(); if (Spots.hit(bx, by, bx + fee.bubble.w, by + fee.bubble.h) > 0) fee.hideBub(); }
   }
+  /* Platz an einem Element: gleitet zwischen den Messungen mit dem Inhalt mit. Feste Warteplätze bleiben stehen. */
+  if (D.spot && D.spot.src === 'pref' && !F.off) { F.tx = D.spot.x; F.ty = D.spot.y - (window.scrollY - D.sy); }
   if (F.off) return;
   const since = t - D.enterT, b = D.rect, mode = D.mode;
   let pose = 'idle', mirror = F.tx < VW * 0.5 ? -1 : 1;
@@ -443,7 +468,7 @@ function initPainter() {
   const st = $('.paint__stage'); if (!st) return; let started = false;
   const start = () => { if (started) return; started = true; import('./painter.js').then(({ createPainter }) => { Painter = createPainter(st, { lite, pixelRatio: dprCap(Q.j[0]), onFirst: () => { st.classList.add('was-painted'); if (Fee) { Fee.scene('paint-done'); Fee.say('p1', 'Wow, sieht schon toll aus!', { life: 2 }); } } }); }).catch((e) => { console.warn('[painter]', e); st.classList.add('is-failed'); }); };
   // Im Leerlauf vorbereiten, nie während des Scrollens; spätestens kurz bevor man hinkommt
-  idle(start, 4000);
+  idle(start, 15000);  /* nicht nach 4 s erzwingen: das fiel sonst oft mitten ins Scrollen der Becher-Strecke */
   new IntersectionObserver((en, io) => { if (en[0].isIntersecting) { start(); io.disconnect(); } }, { rootMargin: '900px' }).observe(st);
   $$('.pal button').forEach((b) => b.addEventListener('click', () => { $$('.pal button').forEach((x) => x.classList.toggle('is-on', x === b)); Painter && Painter.setColor(b.dataset.col); }));
   $$('[data-tool]').forEach((b) => b.addEventListener('click', () => { if (!Painter) return; const k = b.dataset.tool;
